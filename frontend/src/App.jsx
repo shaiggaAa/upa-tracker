@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, useNavigate, Link } from 'react
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ActivityLogs from './pages/ActivityLogs';
+import Rooms from './pages/Rooms';
 import ProtectedRoute from './components/ProtectedRoute';
 
 function LogoutButton() {
@@ -18,6 +19,8 @@ function LogoutButton() {
 const AdminHome = () => (
   <div>
     <h1>Admin Dashboard (coming soon)</h1>
+    <Link to="/admin/rooms">Manage Rooms</Link>
+    <br />
     <Link to="/admin/logs">View Activity Logs</Link>
     <br />
     <LogoutButton />
@@ -42,6 +45,14 @@ export default function App() {
           element={
             <ProtectedRoute role="admin">
               <AdminHome />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/rooms"
+          element={
+            <ProtectedRoute role="admin">
+              <Rooms />
             </ProtectedRoute>
           }
         />
