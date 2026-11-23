@@ -20,3 +20,15 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS rooms (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  room_number VARCHAR(20) NOT NULL UNIQUE,
+  floor VARCHAR(20) NULL,
+  description VARCHAR(255) NULL,
+  monthly_rate DECIMAL(10,2) NOT NULL,
+  capacity INT NOT NULL DEFAULT 1,
+  has_own_bathroom TINYINT(1) NOT NULL DEFAULT 0,
+  status ENUM('vacant','occupied','maintenance') NOT NULL DEFAULT 'vacant',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

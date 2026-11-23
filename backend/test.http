@@ -1,3 +1,5 @@
+### 1. Login (run this first)
+# @name login
 POST http://localhost:5000/api/auth/login
 Content-Type: application/json
 
@@ -5,3 +7,41 @@ Content-Type: application/json
   "email": "admin@upatracker.com",
   "password": "Admin123!"
 }
+
+### 2. Add a room
+POST http://localhost:5000/api/rooms
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "room_number": "101",
+  "floor": "1st",
+  "description": "Corner room with window",
+  "monthly_rate": 3500,
+  "capacity": 2,
+  "has_own_bathroom": true,
+  "status": "vacant"
+}
+
+### 3. View all rooms
+GET http://localhost:5000/api/rooms
+Authorization: Bearer {{login.response.body.token}}
+
+### 4. Edit room 1
+PUT http://localhost:5000/api/rooms/1
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "room_number": "101",
+  "floor": "1st",
+  "description": "Corner room with window",
+  "monthly_rate": 3800,
+  "capacity": 2,
+  "has_own_bathroom": true,
+  "status": "maintenance"
+}
+
+### 5. Delete room 1
+DELETE http://localhost:5000/api/rooms/1
+Authorization: Bearer {{login.response.body.token}}

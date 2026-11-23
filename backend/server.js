@@ -100,6 +100,73 @@ app.get('/api/logs', verifyToken, requireRole('admin'), async (req, res) => {
   );
   res.json(rows);
 });
+// ---------- Rooms (admin only) ----------
+app.get('/api/rooms', verifyToken, requireRole('admin'), async (req, res) => {
+  const [rows] = await db.query('SELECT * FROM rooms ORDER BY room_number');
+  res.json(rows);
+});
+
+app.post('/api/rooms', verifyToken, requireRole('admin'), async (req, res) => {
+  const { room_number, floor, description, monthly_rate, capacity, has_own_bathroom, status } = req.body;
+
+  if (!room_number || monthly_rate === undefined || monthly_rate === '') {
+    return res.status(400).json({ message: 'Room number and monthly rate are required' });
+  }
+
+  const [existing] = await db.query('SELECT id FROM rooms WHERE room_number = ?', [room_number]);
+  if (existing.length) {
+    return res.status(409).json({ message: 'Room number already exists' });
+  }
+
+  const [result] = await db.query(
+    `INSERT INTO rooms (room_number, floor, description, monthly_rate, capacity, has_own_bathroom, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [room_number, floor || null, description || null, monthly_rate, capacity || 1, has_own_bathroom ? 1 : 0, status || 'vacant']
+  );
+
+  await logActivity(req.user.id, 'ROOM_ADDED', 'Room ' + room_number);
+  res.status(201).json({ id: result.insertId, message: 'Room added' });
+});
+
+app.put('/api/rooms/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  const { room_number, floor, description, monthly_rate, capacity, has_own_bathroom, status } = req.body;
+
+  if (!room_number || monthly_rate === undefined || monthly_rate === '') {
+    return res.status(400).json({ message: 'Room number and monthly rate are required' });
+  }
+
+  const [duplicate] = await db.query(
+    'SELECT id FROM rooms WHERE room_number = ? AND id <> ?',
+    [room_number, req.params.id]
+  );
+  if (duplicate.length) {
+    return res.status(409).json({ message: 'Room number already exists' });
+  }
+
+  const [result] = await db.query(
+    `UPDATE rooms SET room_number = ?, floor = ?, description = ?, monthly_rate = ?,
+     capacity = ?, has_own_bathroom = ?, status = ? WHERE id = ?`,
+    [room_number, floor || null, description || null, monthly_rate, capacity || 1, has_own_bathroom ? 1 : 0, status || 'vacant', req.params.id]
+  );
+
+  if (result.affectedRows === 0) {
+    return res.status(404).json({ message: 'Room not found' });
+  }
+
+  await logActivity(req.user.id, 'ROOM_UPDATED', 'Room ' + room_number);
+  res.json({ message: 'Room updated' });
+});
+
+app.delete('/api/rooms/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  const [result] = await db.query('DELETE FROM rooms WHERE id = ?', [req.params.id]);
+
+  if (result.affectedRows === 0) {
+    return res.status(404).json({ message: 'Room not found' });
+  }
+
+  await logActivity(req.user.id, 'ROOM_DELETED', 'Room id ' + req.params.id);
+  res.json({ message: 'Room deleted' });
+});
 
 app.listen(process.env.PORT, () => {
   console.log('Server running on port ' + process.env.PORT);
