@@ -1,0 +1,106 @@
+const express = require('express');
+const cors = require('cors');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+require('dotenv').config();
+const db = require('./db');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// ---------- Helpers ----------
+const logActivity = async (userId, action, details = '') => {
+  await db.query(
+    'INSERT INTO activity_logs (user_id, action, details) VALUES (?, ?, ?)',
+    [userId, action, details]
+  );
+};
+
+const verifyToken = (req, res, next) => {
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ message: 'Not logged in' });
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch {
+    res.status(401).json({ message: 'Invalid or expired token' });
+  }
+};
+
+const requireRole = (role) => (req, res, next) => {
+  if (req.user.role !== role) {
+    return res.status(403).json({ message: 'Access denied' });
+  }
+  next();
+};
+
+// ---------- Login ----------
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body;
+
+  const [rows] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+  const user = rows[0];
+
+  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    await logActivity(user ? user.id : null, 'LOGIN_FAILED', 'Email: ' + email);
+    return res.status(401).json({ message: 'Invalid email or password' });
+  }
+
+  const token = jwt.sign(
+    { id: user.id, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: '8h' }
+  );
+
+  await logActivity(user.id, 'LOGIN', 'Logged in as ' + user.role);
+
+  res.json({
+    token,
+    user: { id: user.id, name: user.full_name, role: user.role },
+  });
+});
+
+// ---------- Register ----------
+app.post('/api/auth/register', async (req, res) => {
+  const { full_name, email, password, accepted_terms } = req.body;
+
+  if (!full_name || !email || !password) {
+    return res.status(400).json({ message: 'All fields are required' });
+  }
+  if (!accepted_terms) {
+    return res.status(400).json({ message: 'You must accept the Terms and Conditions' });
+  }
+
+  const [existing] = await db.query('SELECT id FROM users WHERE email = ?', [email]);
+  if (existing.length) {
+    return res.status(409).json({ message: 'Email already registered' });
+  }
+
+  const hash = await bcrypt.hash(password, 10);
+  const [result] = await db.query(
+    `INSERT INTO users (full_name, email, password_hash, role, accepted_terms, terms_accepted_at)
+     VALUES (?, ?, ?, 'tenant', 1, NOW())`,
+    [full_name, email, hash]
+  );
+
+  await logActivity(result.insertId, 'REGISTER', 'New tenant: ' + email);
+
+  res.status(201).json({ message: 'Registered successfully' });
+});
+
+// ---------- Activity logs (admin only) ----------
+app.get('/api/logs', verifyToken, requireRole('admin'), async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT l.id, u.full_name, l.action, l.details, l.created_at
+     FROM activity_logs l
+     LEFT JOIN users u ON u.id = l.user_id
+     ORDER BY l.created_at DESC
+     LIMIT 200`
+  );
+  res.json(rows);
+});
+
+app.listen(process.env.PORT, () => {
+  console.log('Server running on port ' + process.env.PORT);
+});
