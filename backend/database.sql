@@ -32,3 +32,17 @@ CREATE TABLE IF NOT EXISTS rooms (
   status ENUM('vacant','occupied','maintenance') NOT NULL DEFAULT 'vacant',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS tenants (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  full_name VARCHAR(100) NOT NULL,
+  contact_number VARCHAR(20) NULL,
+  email VARCHAR(100) NULL,
+  room_id INT NULL,
+  move_in_date DATE NULL,
+  status ENUM('active','moved_out') NOT NULL DEFAULT 'active',
+  user_id INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);

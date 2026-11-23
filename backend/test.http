@@ -45,3 +45,39 @@ Authorization: Bearer {{login.response.body.token}}
 ### 5. Delete room 1
 DELETE http://localhost:5000/api/rooms/1
 Authorization: Bearer {{login.response.body.token}}
+
+### 6. Add a tenant
+POST http://localhost:5000/api/tenants
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "full_name": "Juan Dela Cruz",
+  "contact_number": "09171234567",
+  "email": "juan@test.com",
+  "room_id": 2,
+  "move_in_date": "2026-11-01",
+  "status": "active"
+}
+
+### 7. View all tenants
+GET http://localhost:5000/api/tenants
+Authorization: Bearer {{login.response.body.token}}
+
+### 8. Edit tenant 1
+PUT http://localhost:5000/api/tenants/1
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "full_name": "Juan Dela Cruz",
+  "contact_number": "09179999999",
+  "email": "juan@test.com",
+  "room_id": 2,
+  "move_in_date": "2026-11-01",
+  "status": "active"
+}
+
+### 9. Delete tenant 1
+DELETE http://localhost:5000/api/tenants/1
+Authorization: Bearer {{login.response.body.token}}

@@ -167,6 +167,65 @@ app.delete('/api/rooms/:id', verifyToken, requireRole('admin'), async (req, res)
   await logActivity(req.user.id, 'ROOM_DELETED', 'Room id ' + req.params.id);
   res.json({ message: 'Room deleted' });
 });
+// ---------- Tenants (admin only) ----------
+app.get('/api/tenants', verifyToken, requireRole('admin'), async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT t.*, r.room_number
+     FROM tenants t
+     LEFT JOIN rooms r ON r.id = t.room_id
+     ORDER BY t.full_name`
+  );
+  res.json(rows);
+});
+
+app.post('/api/tenants', verifyToken, requireRole('admin'), async (req, res) => {
+  const { full_name, contact_number, email, room_id, move_in_date, status } = req.body;
+
+  if (!full_name) {
+    return res.status(400).json({ message: 'Full name is required' });
+  }
+
+  const [result] = await db.query(
+    `INSERT INTO tenants (full_name, contact_number, email, room_id, move_in_date, status)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [full_name, contact_number || null, email || null, room_id || null, move_in_date || null, status || 'active']
+  );
+
+  await logActivity(req.user.id, 'TENANT_ADDED', full_name);
+  res.status(201).json({ id: result.insertId, message: 'Tenant added' });
+});
+
+app.put('/api/tenants/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  const { full_name, contact_number, email, room_id, move_in_date, status } = req.body;
+
+  if (!full_name) {
+    return res.status(400).json({ message: 'Full name is required' });
+  }
+
+  const [result] = await db.query(
+    `UPDATE tenants SET full_name = ?, contact_number = ?, email = ?, room_id = ?,
+     move_in_date = ?, status = ? WHERE id = ?`,
+    [full_name, contact_number || null, email || null, room_id || null, move_in_date || null, status || 'active', req.params.id]
+  );
+
+  if (result.affectedRows === 0) {
+    return res.status(404).json({ message: 'Tenant not found' });
+  }
+
+  await logActivity(req.user.id, 'TENANT_UPDATED', full_name);
+  res.json({ message: 'Tenant updated' });
+});
+
+app.delete('/api/tenants/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  const [result] = await db.query('DELETE FROM tenants WHERE id = ?', [req.params.id]);
+
+  if (result.affectedRows === 0) {
+    return res.status(404).json({ message: 'Tenant not found' });
+  }
+
+  await logActivity(req.user.id, 'TENANT_DELETED', 'Tenant id ' + req.params.id);
+  res.json({ message: 'Tenant deleted' });
+});
 
 app.listen(process.env.PORT, () => {
   console.log('Server running on port ' + process.env.PORT);
