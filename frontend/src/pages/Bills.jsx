@@ -245,9 +245,10 @@ export default function Bills() {
               <td>{formatDate(bill.due_date)}</td>
               <td style={{ textTransform: 'capitalize' }}>{bill.status}</td>
               <td>
-                <button onClick={() => handleEdit(bill)}>Edit</button>{' '}
-                <button onClick={() => handleDelete(bill)}>Delete</button>
-              </td>
+  <Link to={'/admin/bills/' + bill.id + '/payments'}>Payments</Link>{' '}
+  <button onClick={() => handleEdit(bill)}>Edit</button>{' '}
+  <button onClick={() => handleDelete(bill)}>Delete</button>
+</td>
             </tr>
           ))}
           {filteredBills.length === 0 && (

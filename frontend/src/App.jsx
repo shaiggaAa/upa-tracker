@@ -6,6 +6,7 @@ import Rooms from './pages/Rooms';
 import ProtectedRoute from './components/ProtectedRoute';
 import Tenants from './pages/Tenants';
 import Bills from './pages/Bills';
+import Payments from './pages/Payments';
 
 function LogoutButton() {
   const navigate = useNavigate();
@@ -75,6 +76,14 @@ export default function App() {
   element={
     <ProtectedRoute role="admin">
       <Bills />
+    </ProtectedRoute>
+  }
+/>
+       <Route
+  path="/admin/bills/:id/payments"
+  element={
+    <ProtectedRoute role="admin">
+      <Payments />
     </ProtectedRoute>
   }
 />

@@ -342,6 +342,89 @@ app.delete('/api/bills/:id', verifyToken, requireRole('admin'), async (req, res)
   res.json({ message: 'Bill deleted' });
 });
 
+// ---------- Payments (admin only) ----------
+app.get('/api/bills/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT *,
+       CASE
+         WHEN amount_paid >= total_amount THEN 'paid'
+         WHEN due_date < CURDATE() THEN 'overdue'
+         WHEN amount_paid > 0 THEN 'partial'
+         ELSE 'unpaid'
+       END AS status
+     FROM (
+       SELECT b.*, t.full_name, r.room_number,
+         COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.bill_id = b.id), 0) AS amount_paid
+       FROM bills b
+       JOIN tenants t ON t.id = b.tenant_id
+       LEFT JOIN rooms r ON r.id = b.room_id
+       WHERE b.id = ?
+     ) x`,
+    [req.params.id]
+  );
+  if (!rows.length) {
+    return res.status(404).json({ message: 'Bill not found' });
+  }
+  res.json(rows[0]);
+});
+
+app.get('/api/bills/:id/payments', verifyToken, requireRole('admin'), async (req, res) => {
+  const [rows] = await db.query(
+    'SELECT * FROM payments WHERE bill_id = ? ORDER BY payment_date DESC, id DESC',
+    [req.params.id]
+  );
+  res.json(rows);
+});
+
+app.post('/api/bills/:id/payments', verifyToken, requireRole('admin'), async (req, res) => {
+  const { amount, payment_date, method, reference_no } = req.body;
+  const payAmount = Number(amount);
+
+  if (!payAmount || payAmount <= 0 || !payment_date) {
+    return res.status(400).json({ message: 'A valid amount and payment date are required' });
+  }
+
+  const [bills] = await db.query('SELECT total_amount FROM bills WHERE id = ?', [req.params.id]);
+  if (!bills.length) {
+    return res.status(404).json({ message: 'Bill not found' });
+  }
+
+  const [sum] = await db.query(
+    'SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE bill_id = ?',
+    [req.params.id]
+  );
+  const balance = Number(bills[0].total_amount) - Number(sum[0].paid);
+
+  if (balance <= 0) {
+    return res.status(400).json({ message: 'This bill is already fully paid' });
+  }
+  if (payAmount > balance + 0.001) {
+    return res.status(400).json({
+      message: 'Payment is more than the remaining balance (' + balance.toFixed(2) + ')',
+    });
+  }
+
+  await db.query(
+    `INSERT INTO payments (bill_id, amount, payment_date, method, reference_no)
+     VALUES (?, ?, ?, ?, ?)`,
+    [req.params.id, payAmount, payment_date, method || 'cash', reference_no || null]
+  );
+
+  await logActivity(req.user.id, 'PAYMENT_RECORDED', 'Bill id ' + req.params.id + ', amount ' + payAmount);
+  res.status(201).json({ message: 'Payment recorded' });
+});
+
+app.delete('/api/payments/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  const [result] = await db.query('DELETE FROM payments WHERE id = ?', [req.params.id]);
+
+  if (result.affectedRows === 0) {
+    return res.status(404).json({ message: 'Payment not found' });
+  }
+
+  await logActivity(req.user.id, 'PAYMENT_DELETED', 'Payment id ' + req.params.id);
+  res.json({ message: 'Payment deleted' });
+});
+
 app.listen(process.env.PORT, () => {
   console.log('Server running on port ' + process.env.PORT);
 });
