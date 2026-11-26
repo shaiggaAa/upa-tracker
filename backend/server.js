@@ -226,6 +226,121 @@ app.delete('/api/tenants/:id', verifyToken, requireRole('admin'), async (req, re
   await logActivity(req.user.id, 'TENANT_DELETED', 'Tenant id ' + req.params.id);
   res.json({ message: 'Tenant deleted' });
 });
+// ---------- Bills (admin only) ----------
+app.get('/api/bills', verifyToken, requireRole('admin'), async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT *,
+       CASE
+         WHEN amount_paid >= total_amount THEN 'paid'
+         WHEN due_date < CURDATE() THEN 'overdue'
+         WHEN amount_paid > 0 THEN 'partial'
+         ELSE 'unpaid'
+       END AS status
+     FROM (
+       SELECT b.*, t.full_name, r.room_number,
+         COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.bill_id = b.id), 0) AS amount_paid
+       FROM bills b
+       JOIN tenants t ON t.id = b.tenant_id
+       LEFT JOIN rooms r ON r.id = b.room_id
+     ) x
+     ORDER BY billing_month DESC, full_name`
+  );
+  res.json(rows);
+});
+
+app.post('/api/bills', verifyToken, requireRole('admin'), async (req, res) => {
+  const {
+    tenant_id, billing_month, rent_amount, water_amount,
+    electricity_amount, other_amount, other_description, due_date,
+  } = req.body;
+
+  if (!tenant_id || !billing_month || !due_date) {
+    return res.status(400).json({ message: 'Tenant, billing month, and due date are required' });
+  }
+
+  const [tenantRows] = await db.query(
+    `SELECT t.id, t.room_id, r.monthly_rate
+     FROM tenants t LEFT JOIN rooms r ON r.id = t.room_id
+     WHERE t.id = ?`,
+    [tenant_id]
+  );
+  if (!tenantRows.length) {
+    return res.status(404).json({ message: 'Tenant not found' });
+  }
+  const tenant = tenantRows[0];
+
+  const month = billing_month.slice(0, 7) + '-01';
+
+  const [existing] = await db.query(
+    'SELECT id FROM bills WHERE tenant_id = ? AND billing_month = ?',
+    [tenant_id, month]
+  );
+  if (existing.length) {
+    return res.status(409).json({ message: 'This tenant already has a bill for that month' });
+  }
+
+  // If no rent is typed, use the room's monthly rate
+  const rent = rent_amount !== undefined && rent_amount !== ''
+    ? Number(rent_amount)
+    : Number(tenant.monthly_rate || 0);
+  const water = Number(water_amount || 0);
+  const electricity = Number(electricity_amount || 0);
+  const other = Number(other_amount || 0);
+  const total = rent + water + electricity + other;
+
+  const [result] = await db.query(
+    `INSERT INTO bills (tenant_id, room_id, billing_month, rent_amount, water_amount,
+       electricity_amount, other_amount, other_description, total_amount, due_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [tenant_id, tenant.room_id, month, rent, water, electricity, other,
+     other_description || null, total, due_date]
+  );
+
+  await logActivity(req.user.id, 'BILL_CREATED', 'Tenant id ' + tenant_id + ', month ' + month);
+  res.status(201).json({ id: result.insertId, message: 'Bill created' });
+});
+
+app.put('/api/bills/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  const {
+    rent_amount, water_amount, electricity_amount,
+    other_amount, other_description, due_date,
+  } = req.body;
+
+  if (!due_date) {
+    return res.status(400).json({ message: 'Due date is required' });
+  }
+
+  const rent = Number(rent_amount || 0);
+  const water = Number(water_amount || 0);
+  const electricity = Number(electricity_amount || 0);
+  const other = Number(other_amount || 0);
+  const total = rent + water + electricity + other;
+
+  const [result] = await db.query(
+    `UPDATE bills SET rent_amount = ?, water_amount = ?, electricity_amount = ?,
+       other_amount = ?, other_description = ?, total_amount = ?, due_date = ?
+     WHERE id = ?`,
+    [rent, water, electricity, other, other_description || null, total, due_date, req.params.id]
+  );
+
+  if (result.affectedRows === 0) {
+    return res.status(404).json({ message: 'Bill not found' });
+  }
+
+  await logActivity(req.user.id, 'BILL_UPDATED', 'Bill id ' + req.params.id);
+  res.json({ message: 'Bill updated' });
+});
+
+app.delete('/api/bills/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  const [result] = await db.query('DELETE FROM bills WHERE id = ?', [req.params.id]);
+
+  if (result.affectedRows === 0) {
+    return res.status(404).json({ message: 'Bill not found' });
+  }
+
+  await logActivity(req.user.id, 'BILL_DELETED', 'Bill id ' + req.params.id);
+  res.json({ message: 'Bill deleted' });
+});
 
 app.listen(process.env.PORT, () => {
   console.log('Server running on port ' + process.env.PORT);

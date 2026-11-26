@@ -81,3 +81,39 @@ Authorization: Bearer {{login.response.body.token}}
 ### 9. Delete tenant 1
 DELETE http://localhost:5000/api/tenants/1
 Authorization: Bearer {{login.response.body.token}}
+
+### 10. Create a bill (rent left out, so the room rate is used)
+POST http://localhost:5000/api/bills
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "tenant_id": 1,
+  "billing_month": "2026-12",
+  "water_amount": 150,
+  "electricity_amount": 420.50,
+  "other_amount": 0,
+  "due_date": "2026-12-05"
+}
+
+### 11. View all bills
+GET http://localhost:5000/api/bills
+Authorization: Bearer {{login.response.body.token}}
+
+### 12. Edit bill 1
+PUT http://localhost:5000/api/bills/1
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "rent_amount": 3500,
+  "water_amount": 200,
+  "electricity_amount": 500,
+  "other_amount": 100,
+  "other_description": "Wifi",
+  "due_date": "2026-12-05"
+}
+
+### 13. Delete bill 1
+DELETE http://localhost:5000/api/bills/1
+Authorization: Bearer {{login.response.body.token}}
