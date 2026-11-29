@@ -10,8 +10,7 @@ import TenantPortal from './pages/TenantPortal';
 import AdminDashboard from './pages/AdminDashboard';
 import Reports from './pages/Reports';
 import ProtectedRoute from './components/ProtectedRoute';
-
-const admin = (page) => <ProtectedRoute role="admin">{page}</ProtectedRoute>;
+import Layout from './components/Layout';
 
 export default function App() {
   return (
@@ -19,13 +18,24 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/admin" element={admin(<AdminDashboard />)} />
-        <Route path="/admin/rooms" element={admin(<Rooms />)} />
-        <Route path="/admin/tenants" element={admin(<Tenants />)} />
-        <Route path="/admin/bills" element={admin(<Bills />)} />
-        <Route path="/admin/bills/:id/payments" element={admin(<Payments />)} />
-        <Route path="/admin/logs" element={admin(<ActivityLogs />)} />
-        <Route path="/admin/reports" element={admin(<Reports />)} />
+
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute role="admin">
+              <Layout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<AdminDashboard />} />
+          <Route path="rooms" element={<Rooms />} />
+          <Route path="tenants" element={<Tenants />} />
+          <Route path="bills" element={<Bills />} />
+          <Route path="bills/:id/payments" element={<Payments />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="logs" element={<ActivityLogs />} />
+        </Route>
+
         <Route
           path="/tenant"
           element={

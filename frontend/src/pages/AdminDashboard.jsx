@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 
 const peso = (n) =>
@@ -45,8 +45,7 @@ function Card({ title, value, note, color }) {
 export default function AdminDashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const navigate = useNavigate();
-
+  
   useEffect(() => {
     axios
       .get('http://localhost:5000/api/dashboard', {
@@ -56,23 +55,9 @@ export default function AdminDashboard() {
       .catch(() => setError('Could not load dashboard'));
   }, []);
 
-  const handleLogout = () => {
-    localStorage.clear();
-    navigate('/login');
-  };
-
   return (
     <div>
       <h1>Admin Dashboard</h1>
-      <nav>
-        <Link to="/admin/rooms">Rooms</Link>{' | '}
-        <Link to="/admin/tenants">Tenants</Link>{' | '}
-        <Link to="/admin/bills">Bills</Link>{' | '}
-        <Link to="/admin/reports">Reports</Link>{' | '}
-        <Link to="/admin/logs">Activity Logs</Link>{' | '}
-        <button onClick={handleLogout}>Logout</button>
-      </nav>
-
       {error && <p style={{ color: 'red' }}>{error}</p>}
 
       {data && (
