@@ -98,6 +98,10 @@ export default function Rooms() {
 
       <h3>{editingId ? 'Edit Room' : 'Add Room'}</h3>
       {error && <p style={{ color: 'red' }}>{error}</p>}
+      <p>
+  Note: Occupied and Vacant update automatically based on active tenants.
+  Use Maintenance to mark a room as unavailable.
+</p>
       <form onSubmit={handleSubmit}>
         <input
           placeholder="Room number"

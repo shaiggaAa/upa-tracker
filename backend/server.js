@@ -17,6 +17,17 @@ const logActivity = async (userId, action, details = '') => {
   );
 };
 
+// Updates every room's status based on its active tenants (skips maintenance)
+const syncRoomStatuses = async () => {
+  await db.query(
+    `UPDATE rooms r
+     SET r.status = IF(
+       (SELECT COUNT(*) FROM tenants t WHERE t.room_id = r.id AND t.status = 'active') > 0,
+       'occupied', 'vacant')
+     WHERE r.status <> 'maintenance'`
+  );
+};
+
 const verifyToken = (req, res, next) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) return res.status(401).json({ message: 'Not logged in' });
@@ -154,6 +165,7 @@ app.put('/api/rooms/:id', verifyToken, requireRole('admin'), async (req, res) =>
   }
 
   await logActivity(req.user.id, 'ROOM_UPDATED', 'Room ' + room_number);
+  await syncRoomStatuses();
   res.json({ message: 'Room updated' });
 });
 
@@ -192,6 +204,7 @@ app.post('/api/tenants', verifyToken, requireRole('admin'), async (req, res) => 
   );
 
   await logActivity(req.user.id, 'TENANT_ADDED', full_name);
+  await syncRoomStatuses();
   res.status(201).json({ id: result.insertId, message: 'Tenant added' });
 });
 
@@ -213,6 +226,7 @@ app.put('/api/tenants/:id', verifyToken, requireRole('admin'), async (req, res) 
   }
 
   await logActivity(req.user.id, 'TENANT_UPDATED', full_name);
+  await syncRoomStatuses();
   res.json({ message: 'Tenant updated' });
 });
 
@@ -224,6 +238,7 @@ app.delete('/api/tenants/:id', verifyToken, requireRole('admin'), async (req, re
   }
 
   await logActivity(req.user.id, 'TENANT_DELETED', 'Tenant id ' + req.params.id);
+  await syncRoomStatuses();
   res.json({ message: 'Tenant deleted' });
 });
 // ---------- Bills (admin only) ----------
@@ -425,6 +440,147 @@ app.delete('/api/payments/:id', verifyToken, requireRole('admin'), async (req, r
   res.json({ message: 'Payment deleted' });
 });
 
-app.listen(process.env.PORT, () => {
+// ---------- Tenant portal (tenant only) ----------
+app.get('/api/my/account', verifyToken, requireRole('tenant'), async (req, res) => {
+  // 1. Find the tenant record linked to this login
+  let [rows] = await db.query('SELECT * FROM tenants WHERE user_id = ?', [req.user.id]);
+
+  // 2. If not linked yet, try to link by matching email
+  if (!rows.length) {
+    const [users] = await db.query('SELECT email FROM users WHERE id = ?', [req.user.id]);
+    const [match] = await db.query(
+      'SELECT * FROM tenants WHERE LOWER(email) = LOWER(?) AND user_id IS NULL',
+      [users[0].email]
+    );
+    if (match.length) {
+      await db.query('UPDATE tenants SET user_id = ? WHERE id = ?', [req.user.id, match[0].id]);
+      rows = match;
+    }
+  }
+
+  if (!rows.length) {
+    return res.json({ linked: false });
+  }
+  const tenant = rows[0];
+
+  const [rooms] = await db.query(
+    'SELECT room_number, monthly_rate FROM rooms WHERE id = ?',
+    [tenant.room_id]
+  );
+
+  const [bills] = await db.query(
+    `SELECT *,
+       CASE
+         WHEN amount_paid >= total_amount THEN 'paid'
+         WHEN due_date < CURDATE() THEN 'overdue'
+         WHEN amount_paid > 0 THEN 'partial'
+         ELSE 'unpaid'
+       END AS status
+     FROM (
+       SELECT b.*,
+         COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.bill_id = b.id), 0) AS amount_paid
+       FROM bills b
+       WHERE b.tenant_id = ?
+     ) x
+     ORDER BY billing_month DESC`,
+    [tenant.id]
+  );
+
+  const [payments] = await db.query(
+    `SELECT p.*, b.billing_month
+     FROM payments p
+     JOIN bills b ON b.id = p.bill_id
+     WHERE b.tenant_id = ?
+     ORDER BY p.payment_date DESC, p.id DESC`,
+    [tenant.id]
+  );
+
+  res.json({
+    linked: true,
+    tenant: {
+      full_name: tenant.full_name,
+      room_number: rooms.length ? rooms[0].room_number : null,
+      move_in_date: tenant.move_in_date,
+    },
+    bills,
+    payments,
+  });
+});
+// ---------- Dashboard (admin only) ----------
+app.get('/api/dashboard', verifyToken, requireRole('admin'), async (req, res) => {
+  const [roomStats] = await db.query(
+    `SELECT COUNT(*) AS total,
+       COALESCE(SUM(status = 'vacant'), 0) AS vacant,
+       COALESCE(SUM(status = 'occupied'), 0) AS occupied,
+       COALESCE(SUM(status = 'maintenance'), 0) AS maintenance
+     FROM rooms`
+  );
+
+  const [tenantStats] = await db.query(
+    "SELECT COUNT(*) AS active FROM tenants WHERE status = 'active'"
+  );
+
+  const [paymentStats] = await db.query(
+    `SELECT COALESCE(SUM(amount), 0) AS total_collected,
+       COALESCE(SUM(CASE WHEN DATE_FORMAT(payment_date, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')
+                         THEN amount END), 0) AS collected_this_month
+     FROM payments`
+  );
+
+  const [unpaidStats] = await db.query(
+    `SELECT COALESCE(SUM(GREATEST(total_amount - amount_paid, 0)), 0) AS total_unpaid
+     FROM (
+       SELECT b.total_amount,
+         COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.bill_id = b.id), 0) AS amount_paid
+       FROM bills b
+     ) x`
+  );
+
+  const [overdueBills] = await db.query(
+    `SELECT * FROM (
+       SELECT b.id, b.tenant_id, b.billing_month, b.total_amount, b.due_date,
+         t.full_name, r.room_number,
+         COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.bill_id = b.id), 0) AS amount_paid
+       FROM bills b
+       JOIN tenants t ON t.id = b.tenant_id
+       LEFT JOIN rooms r ON r.id = b.room_id
+     ) x
+     WHERE due_date < CURDATE() AND amount_paid < total_amount
+     ORDER BY due_date`
+  );
+
+  const [recentPayments] = await db.query(
+    `SELECT p.id, p.amount, p.payment_date, p.method, t.full_name
+     FROM payments p
+     JOIN bills b ON b.id = p.bill_id
+     JOIN tenants t ON t.id = b.tenant_id
+     ORDER BY p.payment_date DESC, p.id DESC
+     LIMIT 5`
+  );
+
+  const rooms = roomStats[0];
+  const totalRooms = Number(rooms.total);
+  const occupied = Number(rooms.occupied);
+
+  res.json({
+    rooms: {
+      total: totalRooms,
+      vacant: Number(rooms.vacant),
+      occupied,
+      maintenance: Number(rooms.maintenance),
+      occupancy_rate: totalRooms ? Math.round((occupied / totalRooms) * 100) : 0,
+    },
+    active_tenants: Number(tenantStats[0].active),
+    total_collected: Number(paymentStats[0].total_collected),
+    collected_this_month: Number(paymentStats[0].collected_this_month),
+    total_unpaid: Number(unpaidStats[0].total_unpaid),
+    overdue_bills: overdueBills,
+    overdue_tenants: new Set(overdueBills.map((b) => b.tenant_id)).size,
+    recent_payments: recentPayments,
+  });
+});
+
+app.listen(process.env.PORT, async () => {
+  await syncRoomStatuses();
   console.log('Server running on port ' + process.env.PORT);
 });

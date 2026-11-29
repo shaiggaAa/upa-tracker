@@ -88,7 +88,7 @@ Content-Type: application/json
 Authorization: Bearer {{login.response.body.token}}
 
 {
-  "tenant_id": 1,
+  "tenant_id": 3,
   "billing_month": "2026-12",
   "water_amount": 150,
   "electricity_amount": 420.50,
@@ -116,4 +116,8 @@ Authorization: Bearer {{login.response.body.token}}
 
 ### 13. Delete bill 1
 DELETE http://localhost:5000/api/bills/1
+Authorization: Bearer {{login.response.body.token}}
+
+### View all tenants
+GET http://localhost:5000/api/tenants
 Authorization: Bearer {{login.response.body.token}}
