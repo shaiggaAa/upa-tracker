@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import StatusBadge from '../components/StatusBadge';
 
 const API = 'http://localhost:5000/api';
 const emptyForm = {
@@ -243,7 +244,7 @@ export default function Bills() {
               <td>{peso(bill.amount_paid)}</td>
               <td>{peso(Math.max(bill.total_amount - bill.amount_paid, 0))}</td>
               <td>{formatDate(bill.due_date)}</td>
-              <td style={{ textTransform: 'capitalize' }}>{bill.status}</td>
+              <td><StatusBadge status={bill.status} /></td>
               <td>
   <Link to={'/admin/bills/' + bill.id + '/payments'}>Payments</Link>{' '}
   <button onClick={() => handleEdit(bill)}>Edit</button>{' '}

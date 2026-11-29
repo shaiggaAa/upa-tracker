@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import StatusBadge from '../components/StatusBadge';
 
 const API = 'http://localhost:5000/api/rooms';
 const emptyForm = {
@@ -98,10 +99,7 @@ export default function Rooms() {
 
       <h3>{editingId ? 'Edit Room' : 'Add Room'}</h3>
       {error && <p style={{ color: 'red' }}>{error}</p>}
-      <p>
-  Note: Occupied and Vacant update automatically based on active tenants.
-  Use Maintenance to mark a room as unavailable.
-</p>
+      
       <form onSubmit={handleSubmit}>
         <input
           placeholder="Room number"
@@ -196,7 +194,7 @@ export default function Rooms() {
 </td>
               <td>{room.capacity}</td>
               <td>{room.has_own_bathroom ? 'Yes' : 'No'}</td>
-              <td style={{ textTransform: 'capitalize' }}>{room.status}</td>
+              <td><StatusBadge status={room.status} /></td>
               <td>
                 <button onClick={() => handleEdit(room)}>Edit</button>{' '}
                 <button onClick={() => handleDelete(room)}>Delete</button>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import StatusBadge from '../components/StatusBadge';
 
 const API = 'http://localhost:5000/api';
 const emptyForm = {
@@ -188,7 +189,7 @@ export default function Tenants() {
               <td>{tenant.email}</td>
               <td>{tenant.room_number || 'None'}</td>
               <td>{formatDate(tenant.move_in_date)}</td>
-              <td>{tenant.status === 'moved_out' ? 'Moved out' : 'Active'}</td>
+              <td><StatusBadge status={tenant.status} /></td>
               <td>
                 <button onClick={() => handleEdit(tenant)}>Edit</button>{' '}
                 <button onClick={() => handleDelete(tenant)}>Delete</button>

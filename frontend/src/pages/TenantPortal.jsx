@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import StatusBadge from '../components/StatusBadge';
 
 const peso = (n) =>
   Number(n).toLocaleString('en-PH', { style: 'currency', currency: 'PHP' });
@@ -114,7 +115,7 @@ export default function TenantPortal() {
                   <td>{peso(b.amount_paid)}</td>
                   <td>{peso(Math.max(b.total_amount - b.amount_paid, 0))}</td>
                   <td>{formatDate(b.due_date)}</td>
-                  <td style={{ textTransform: 'capitalize' }}>{b.status}</td>
+                  <td><StatusBadge status={b.status} /></td>
                 </tr>
               ))}
               {account.bills.length === 0 && (

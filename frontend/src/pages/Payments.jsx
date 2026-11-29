@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
+import StatusBadge from '../components/StatusBadge';
 
 const API = 'http://localhost:5000/api';
 
@@ -105,7 +106,7 @@ export default function Payments() {
           <p>Paid: {peso(bill.amount_paid)}</p>
           <p>Balance: {peso(balance)}</p>
           <p>Due date: {formatDate(bill.due_date)}</p>
-          <p style={{ textTransform: 'capitalize' }}>Status: {bill.status}</p>
+          <p>Status: <StatusBadge status={bill.status} /></p>
 
           {balance > 0 ? (
             <div>

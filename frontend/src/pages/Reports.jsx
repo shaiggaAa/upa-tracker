@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import StatusBadge from '../components/StatusBadge';
 
 const peso = (n) =>
   Number(n).toLocaleString('en-PH', { style: 'currency', currency: 'PHP' });
@@ -107,7 +108,7 @@ export default function Reports() {
         <td>{peso(b.amount_paid)}</td>
         <td>{peso(balanceOf(b))}</td>
         <td>{formatDate(b.due_date)}</td>
-        <td style={{ textTransform: 'capitalize' }}>{b.status}</td>
+        <td><StatusBadge status={b.status} /></td>
       </tr>
     ));
 
