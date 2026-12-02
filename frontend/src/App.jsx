@@ -9,6 +9,7 @@ import Payments from './pages/Payments';
 import TenantPortal from './pages/TenantPortal';
 import AdminDashboard from './pages/AdminDashboard';
 import Reports from './pages/Reports';
+import Receipt from './pages/Receipt';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 
@@ -44,6 +45,12 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+  path="/receipt/:id"
+  element={
+    localStorage.getItem('token') ? <Receipt /> : <Navigate to="/login" />
+  }
+/>
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
     </BrowserRouter>

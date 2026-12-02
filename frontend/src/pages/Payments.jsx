@@ -176,8 +176,9 @@ export default function Payments() {
               <td>{methodLabels[p.method]}</td>
               <td>{p.reference_no}</td>
               <td>
-                <button onClick={() => handleDelete(p)}>Delete</button>
-              </td>
+  <Link to={'/receipt/' + p.id}>Print receipt</Link>{' '}
+  <button onClick={() => handleDelete(p)}>Delete</button>
+</td>
             </tr>
           ))}
           {payments.length === 0 && (

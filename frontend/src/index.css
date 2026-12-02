@@ -128,3 +128,9 @@ tr:hover td { background: #f9fafb; }
 #root > div { max-width: 1100px; margin: 0 auto; padding: 28px; }
 .layout { max-width: none; padding: 0; }
 .layout .content > div { max-width: none; }
+
+/* ---------- Printing ---------- */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+}

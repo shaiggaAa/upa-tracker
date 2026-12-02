@@ -83,8 +83,53 @@ export default function AdminDashboard() {
               note={data.overdue_bills.length + ' overdue bill(s)'}
               color={data.overdue_tenants > 0 ? 'red' : undefined}
             />
+            <Card
+  title="Due in 7 days"
+  value={data.due_soon_bills.length}
+  note="bill(s) due soon"
+  color={data.due_soon_bills.length > 0 ? 'darkorange' : undefined}
+/>
           </div>
-
+          <h3>Due in the Next 7 Days</h3>
+<table border="1" cellPadding="6">
+  <thead>
+    <tr>
+      <th>Tenant</th>
+      <th>Room</th>
+      <th>Month</th>
+      <th>Balance</th>
+      <th>Due Date</th>
+      <th>Due In</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {data.due_soon_bills.map((b) => (
+      <tr key={b.id}>
+        <td>{b.full_name}</td>
+        <td>{b.room_number || 'None'}</td>
+        <td>{formatMonth(b.billing_month)}</td>
+        <td>{peso(b.total_amount - b.amount_paid)}</td>
+        <td>{formatDate(b.due_date)}</td>
+        <td>
+          {b.days_left === 0
+            ? 'Today'
+            : b.days_left === 1
+            ? 'Tomorrow'
+            : b.days_left + ' days'}
+        </td>
+        <td>
+          <Link to={'/admin/bills/' + b.id + '/payments'}>Record payment</Link>
+        </td>
+      </tr>
+    ))}
+    {data.due_soon_bills.length === 0 && (
+      <tr>
+        <td colSpan="7">No bills due in the next 7 days</td>
+      </tr>
+    )}
+  </tbody>
+</table>
           <h3>Overdue Bills</h3>
           <table border="1" cellPadding="6">
             <thead>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import StatusBadge from '../components/StatusBadge';
+import { useNavigate, Link } from 'react-router-dom';
 
 const peso = (n) =>
   Number(n).toLocaleString('en-PH', { style: 'currency', currency: 'PHP' });
@@ -27,6 +27,12 @@ const methodLabels = {
   bank_transfer: 'Bank transfer',
   other: 'Other',
 };
+
+const daysUntil = (d) =>
+  Math.round(
+    (new Date(d.slice(0, 10) + 'T00:00:00') - new Date(new Date().toDateString())) /
+      86400000
+  );
 
 export default function TenantPortal() {
   const [account, setAccount] = useState(null);
@@ -58,6 +64,12 @@ export default function TenantPortal() {
     ? account.bills.filter((b) => b.status === 'overdue').length
     : 0;
 
+      const dueSoon = account?.linked
+    ? account.bills.filter(
+        (b) => b.status !== 'paid' && b.status !== 'overdue' && daysUntil(b.due_date) <= 7
+      )
+    : [];
+
   return (
     <div>
       <h1>Tenant Portal</h1>
@@ -83,6 +95,27 @@ export default function TenantPortal() {
               You have {overdueCount} overdue bill{overdueCount > 1 ? 's' : ''}.
             </p>
           )}
+
+          <h3>Total balance: {peso(totalBalance)}</h3>
+{overdueCount > 0 && (
+  <p style={{ color: 'red' }}>
+    You have {overdueCount} overdue bill{overdueCount > 1 ? 's' : ''}.
+  </p>
+)}
+
+{dueSoon.map((b) => (
+  <p key={b.id} style={{ color: 'darkorange' }}>
+    Reminder: your {formatMonth(b.billing_month)} bill is due{' '}
+    {daysUntil(b.due_date) === 0
+      ? 'today'
+      : daysUntil(b.due_date) === 1
+      ? 'tomorrow'
+      : 'in ' + daysUntil(b.due_date) + ' days'}{' '}
+    ({formatDate(b.due_date)}).
+  </p>
+))}
+
+<h3>My Bills</h3>
 
           <h3>My Bills</h3>
           <table border="1" cellPadding="6">
@@ -135,6 +168,7 @@ export default function TenantPortal() {
                 <th>Amount</th>
                 <th>Method</th>
                 <th>Reference</th>
+                <th>Receipt</th>
               </tr>
             </thead>
             <tbody>
@@ -145,11 +179,12 @@ export default function TenantPortal() {
                   <td>{peso(p.amount)}</td>
                   <td>{methodLabels[p.method]}</td>
                   <td>{p.reference_no}</td>
+                  <td><Link to={'/receipt/' + p.id}>Print receipt</Link></td>
                 </tr>
               ))}
               {account.payments.length === 0 && (
                 <tr>
-                  <td colSpan="5">No payments yet</td>
+                  <td colSpan="6">No payments yet</td>
                 </tr>
               )}
             </tbody>

@@ -548,6 +548,21 @@ app.get('/api/dashboard', verifyToken, requireRole('admin'), async (req, res) =>
      WHERE due_date < CURDATE() AND amount_paid < total_amount
      ORDER BY due_date`
   );
+   
+   const [dueSoonBills] = await db.query(
+    `SELECT *, DATEDIFF(due_date, CURDATE()) AS days_left FROM (
+       SELECT b.id, b.tenant_id, b.billing_month, b.total_amount, b.due_date,
+         t.full_name, r.room_number,
+         COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.bill_id = b.id), 0) AS amount_paid
+       FROM bills b
+       JOIN tenants t ON t.id = b.tenant_id
+       LEFT JOIN rooms r ON r.id = b.room_id
+     ) x
+     WHERE due_date >= CURDATE()
+       AND due_date <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)
+       AND amount_paid < total_amount
+     ORDER BY due_date`
+  );
 
   const [recentPayments] = await db.query(
     `SELECT p.id, p.amount, p.payment_date, p.method, t.full_name
@@ -576,8 +591,39 @@ app.get('/api/dashboard', verifyToken, requireRole('admin'), async (req, res) =>
     total_unpaid: Number(unpaidStats[0].total_unpaid),
     overdue_bills: overdueBills,
     overdue_tenants: new Set(overdueBills.map((b) => b.tenant_id)).size,
+    due_soon_bills: dueSoonBills,
     recent_payments: recentPayments,
   });
+});
+
+// ---------- Receipts (admin sees any, tenant sees only their own) ----------
+app.get('/api/payments/:id/receipt', verifyToken, async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT p.id, p.amount, p.payment_date, p.method, p.reference_no,
+       b.id AS bill_id, b.billing_month, b.total_amount,
+       t.full_name, t.user_id, r.room_number,
+       COALESCE((SELECT SUM(p2.amount) FROM payments p2 WHERE p2.bill_id = b.id), 0) AS bill_paid
+     FROM payments p
+     JOIN bills b ON b.id = p.bill_id
+     JOIN tenants t ON t.id = b.tenant_id
+     LEFT JOIN rooms r ON r.id = b.room_id
+     WHERE p.id = ?`,
+    [req.params.id]
+  );
+
+  if (!rows.length) {
+    return res.status(404).json({ message: 'Receipt not found' });
+  }
+
+  const receipt = rows[0];
+
+  // A tenant may only open receipts that belong to them
+  if (req.user.role === 'tenant' && receipt.user_id !== req.user.id) {
+    return res.status(403).json({ message: 'Access denied' });
+  }
+
+  delete receipt.user_id;
+  res.json(receipt);
 });
 
 app.listen(process.env.PORT, async () => {
