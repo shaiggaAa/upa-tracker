@@ -40,6 +40,8 @@ export default function Bills() {
   const [search, setSearch] = useState('');
   const [monthFilter, setMonthFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [genForm, setGenForm] = useState({ billing_month: '', due_date: '' });
+  const [genMessage, setGenMessage] = useState('');
 
   const authHeader = () => ({
     headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
@@ -100,6 +102,25 @@ export default function Bills() {
     setError('');
   };
 
+  const handleGenerateAll = async (e) => {
+  e.preventDefault();
+  setError('');
+  setGenMessage('');
+  if (!window.confirm('Generate bills for all active tenants for this month?')) return;
+  try {
+    const { data } = await axios.post(API + '/bills/generate-all', genForm, authHeader());
+    setGenMessage(
+      data.created + ' bill(s) created. ' +
+      data.alreadyBilled + ' already had a bill. ' +
+      data.noRoom + ' skipped (no room assigned).'
+    );
+    setGenForm({ billing_month: '', due_date: '' });
+    loadData();
+  } catch (err) {
+    setError(err.response?.data?.message || 'Something went wrong');
+  }
+};
+
   const handleDelete = async (bill) => {
     if (!window.confirm('Delete the bill of ' + bill.full_name + ' for ' + formatMonth(bill.billing_month) + '?')) return;
     try {
@@ -122,6 +143,30 @@ export default function Bills() {
     <div>
       <h1>Bills</h1>
       <Link to="/admin">Back to Dashboard</Link>
+
+      <h3>Generate Bills for All Tenants</h3>
+<form onSubmit={handleGenerateAll}>
+  <label>
+    Month:{' '}
+    <input
+      type="month"
+      required
+      value={genForm.billing_month}
+      onChange={(e) => setGenForm({ ...genForm, billing_month: e.target.value })}
+    />
+  </label>
+  <label>
+    Due date:{' '}
+    <input
+      type="date"
+      required
+      value={genForm.due_date}
+      onChange={(e) => setGenForm({ ...genForm, due_date: e.target.value })}
+    />
+  </label>
+  <button type="submit">Generate for all</button>
+</form>
+{genMessage && <p style={{ color: 'green' }}>{genMessage}</p>}
 
       <h3>{editingId ? 'Edit Bill' : 'Generate Bill'}</h3>
       {error && <p style={{ color: 'red' }}>{error}</p>}

@@ -626,6 +626,56 @@ app.get('/api/payments/:id/receipt', verifyToken, async (req, res) => {
   res.json(receipt);
 });
 
+// ---------- Generate bills for all active tenants (admin only) ----------
+app.post('/api/bills/generate-all', verifyToken, requireRole('admin'), async (req, res) => {
+  const { billing_month, due_date } = req.body;
+
+  if (!billing_month || !due_date) {
+    return res.status(400).json({ message: 'Billing month and due date are required' });
+  }
+
+  const month = billing_month.slice(0, 7) + '-01';
+
+  const [tenants] = await db.query(
+    `SELECT t.id, t.room_id, r.monthly_rate
+     FROM tenants t
+     LEFT JOIN rooms r ON r.id = t.room_id
+     WHERE t.status = 'active'`
+  );
+
+  let created = 0;
+  let alreadyBilled = 0;
+  let noRoom = 0;
+
+  for (const t of tenants) {
+    if (!t.room_id) {
+      noRoom++;
+      continue;
+    }
+
+    const [existing] = await db.query(
+      'SELECT id FROM bills WHERE tenant_id = ? AND billing_month = ?',
+      [t.id, month]
+    );
+    if (existing.length) {
+      alreadyBilled++;
+      continue;
+    }
+
+    const rent = Number(t.monthly_rate);
+    await db.query(
+      `INSERT INTO bills (tenant_id, room_id, billing_month, rent_amount, water_amount,
+         electricity_amount, other_amount, total_amount, due_date)
+       VALUES (?, ?, ?, ?, 0, 0, 0, ?, ?)`,
+      [t.id, t.room_id, month, rent, rent, due_date]
+    );
+    created++;
+  }
+
+  await logActivity(req.user.id, 'BILLS_GENERATED', month + ': ' + created + ' created');
+  res.json({ created, alreadyBilled, noRoom });
+});
+
 app.listen(process.env.PORT, async () => {
   await syncRoomStatuses();
   console.log('Server running on port ' + process.env.PORT);
