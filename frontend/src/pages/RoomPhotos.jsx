@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 
-const API = 'http://localhost:5000/api';
-const UPLOADS = 'http://localhost:5000/uploads/';
+const API = `${import.meta.env.VITE_API_URL}/api`;
+const UPLOADS = `${import.meta.env.VITE_API_URL}/uploads/`;
 
 export default function RoomPhotos() {
   const { id } = useParams();

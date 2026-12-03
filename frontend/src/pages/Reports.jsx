@@ -46,7 +46,7 @@ export default function Reports() {
 
   useEffect(() => {
     axios
-      .get('http://localhost:5000/api/bills', {
+      .get(`${import.meta.env.VITE_API_URL}/api/bills`, {
         headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
       })
       .then((res) => setBills(res.data))

@@ -9,7 +9,7 @@ export default function ActivityLogs() {
   useEffect(() => {
     const token = localStorage.getItem('token');
     axios
-      .get('http://localhost:5000/api/logs', {
+      .get(`${import.meta.env.VITE_API_URL}/api/logs`, {
         headers: { Authorization: 'Bearer ' + token },
       })
       .then((res) => setLogs(res.data))

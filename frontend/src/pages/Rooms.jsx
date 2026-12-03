@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import StatusBadge from '../components/StatusBadge';
 
-const API = 'http://localhost:5000/api/rooms';
+const API = `${import.meta.env.VITE_API_URL}/api/rooms`;
 const emptyForm = {
   room_number: '',
   floor: '',
@@ -182,7 +182,7 @@ export default function Rooms() {
     {filteredRooms.map((room) => (
       <div className="room-card" key={room.id}>
         {room.cover_photo ? (
-          <img src={'http://localhost:5000/uploads/' + room.cover_photo} alt="Room" />
+          <img src={`${import.meta.env.VITE_API_URL}/uploads/` + room.cover_photo} alt="Room" />
         ) : (
           <div className="room-card-empty">No photo</div>
         )}
@@ -236,7 +236,7 @@ export default function Rooms() {
               <td>
   {room.cover_photo ? (
     <img
-      src={'http://localhost:5000/uploads/' + room.cover_photo}
+      src={`${import.meta.env.VITE_API_URL}/uploads/` + room.cover_photo}
       alt="Room"
       style={{ width: '64px', height: '48px', objectFit: 'cover', borderRadius: '4px' }}
     />

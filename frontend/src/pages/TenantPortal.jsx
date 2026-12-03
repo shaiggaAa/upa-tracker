@@ -41,7 +41,7 @@ export default function TenantPortal() {
 
   useEffect(() => {
     axios
-      .get('http://localhost:5000/api/my/account', {
+      .get(`${import.meta.env.VITE_API_URL}/api/my/account`, {
         headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
       })
       .then((res) => setAccount(res.data))
@@ -90,7 +90,7 @@ export default function TenantPortal() {
           {account.tenant.room_photo && (
   <img
     className="portal-room-photo"
-    src={'http://localhost:5000/uploads/' + account.tenant.room_photo}
+    src={`${import.meta.env.VITE_API_URL}/uploads/` + account.tenant.room_photo}
     alt="My room"
   />
 )}

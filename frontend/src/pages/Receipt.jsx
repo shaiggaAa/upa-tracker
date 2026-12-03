@@ -35,7 +35,7 @@ export default function Receipt() {
 
   useEffect(() => {
     axios
-      .get('http://localhost:5000/api/payments/' + id + '/receipt', {
+      .get(`${import.meta.env.VITE_API_URL}/api/payments/` + id + '/receipt', {
         headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
       })
       .then((res) => setReceipt(res.data))

@@ -55,7 +55,7 @@ export default function AdminDashboard() {
   
   useEffect(() => {
     axios
-      .get('http://localhost:5000/api/dashboard', {
+      .get(`${import.meta.env.VITE_API_URL}/api/dashboard`, {
         headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
       })
       .then((res) => setData(res.data))
