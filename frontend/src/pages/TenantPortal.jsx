@@ -87,6 +87,13 @@ export default function TenantPortal() {
         <div>
           <h3>{account.tenant.full_name}</h3>
           <p>Room: {account.tenant.room_number || 'None assigned'}</p>
+          {account.tenant.room_photo && (
+  <img
+    className="portal-room-photo"
+    src={'http://localhost:5000/uploads/' + account.tenant.room_photo}
+    alt="My room"
+  />
+)}
           <p>Move-in date: {formatDate(account.tenant.move_in_date) || 'Not set'}</p>
 
           <h3>Total balance: {peso(totalBalance)}</h3>

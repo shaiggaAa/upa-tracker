@@ -4,10 +4,36 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 require('dotenv').config();
 const db = require('./db');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// ---------- Photo uploads ----------
+const uploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir);
+app.use('/uploads', express.static(uploadDir));
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: uploadDir,
+    filename: (req, file, cb) => {
+      const unique = Date.now() + '-' + Math.round(Math.random() * 1e6);
+      cb(null, unique + path.extname(file.originalname).toLowerCase());
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only JPG, PNG, or WEBP images are allowed'));
+    }
+  },
+});
 
 // ---------- Helpers ----------
 const logActivity = async (userId, action, details = '') => {
@@ -113,7 +139,12 @@ app.get('/api/logs', verifyToken, requireRole('admin'), async (req, res) => {
 });
 // ---------- Rooms (admin only) ----------
 app.get('/api/rooms', verifyToken, requireRole('admin'), async (req, res) => {
-  const [rows] = await db.query('SELECT * FROM rooms ORDER BY room_number');
+  const [rows] = await db.query(
+    `SELECT r.*,
+       (SELECT filename FROM room_photos WHERE room_id = r.id ORDER BY id LIMIT 1) AS cover_photo
+     FROM rooms r
+     ORDER BY r.room_number`
+  );
   res.json(rows);
 });
 
@@ -464,9 +495,11 @@ app.get('/api/my/account', verifyToken, requireRole('tenant'), async (req, res) 
   const tenant = rows[0];
 
   const [rooms] = await db.query(
-    'SELECT room_number, monthly_rate FROM rooms WHERE id = ?',
-    [tenant.room_id]
-  );
+  `SELECT room_number, monthly_rate,
+     (SELECT filename FROM room_photos WHERE room_id = rooms.id ORDER BY id LIMIT 1) AS cover_photo
+   FROM rooms WHERE id = ?`,
+  [tenant.room_id]
+);
 
   const [bills] = await db.query(
     `SELECT *,
@@ -500,6 +533,7 @@ app.get('/api/my/account', verifyToken, requireRole('tenant'), async (req, res) 
     tenant: {
       full_name: tenant.full_name,
       room_number: rooms.length ? rooms[0].room_number : null,
+      room_photo: rooms.length ? rooms[0].cover_photo : null,
       move_in_date: tenant.move_in_date,
     },
     bills,
@@ -674,6 +708,63 @@ app.post('/api/bills/generate-all', verifyToken, requireRole('admin'), async (re
 
   await logActivity(req.user.id, 'BILLS_GENERATED', month + ': ' + created + ' created');
   res.json({ created, alreadyBilled, noRoom });
+});
+
+// ---------- Room photos (admin only) ----------
+app.get('/api/rooms/:id/photos', verifyToken, requireRole('admin'), async (req, res) => {
+  const [rows] = await db.query(
+    'SELECT * FROM room_photos WHERE room_id = ? ORDER BY id',
+    [req.params.id]
+  );
+  res.json(rows);
+});
+
+app.post('/api/rooms/:id/photos', verifyToken, requireRole('admin'), (req, res) => {
+  upload.array('photos', 5)(req, res, async (err) => {
+    if (err) {
+      const message =
+        err.code === 'LIMIT_FILE_SIZE' ? 'Each photo must be 5MB or less' : err.message;
+      return res.status(400).json({ message });
+    }
+
+    const files = req.files || [];
+    if (!files.length) {
+      return res.status(400).json({ message: 'Please choose at least one photo' });
+    }
+
+    const [rooms] = await db.query('SELECT room_number FROM rooms WHERE id = ?', [req.params.id]);
+    if (!rooms.length) {
+      files.forEach((f) => fs.unlink(f.path, () => {}));
+      return res.status(404).json({ message: 'Room not found' });
+    }
+
+    for (const f of files) {
+      await db.query('INSERT INTO room_photos (room_id, filename) VALUES (?, ?)', [
+        req.params.id,
+        f.filename,
+      ]);
+    }
+
+    await logActivity(
+      req.user.id,
+      'PHOTO_UPLOADED',
+      'Room ' + rooms[0].room_number + ': ' + files.length + ' photo(s)'
+    );
+    res.status(201).json({ message: 'Photos uploaded' });
+  });
+});
+
+app.delete('/api/photos/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  const [rows] = await db.query('SELECT filename FROM room_photos WHERE id = ?', [req.params.id]);
+  if (!rows.length) {
+    return res.status(404).json({ message: 'Photo not found' });
+  }
+
+  await db.query('DELETE FROM room_photos WHERE id = ?', [req.params.id]);
+  fs.unlink(path.join(uploadDir, rows[0].filename), () => {});
+
+  await logActivity(req.user.id, 'PHOTO_DELETED', 'Photo id ' + req.params.id);
+  res.json({ message: 'Photo deleted' });
 });
 
 app.listen(process.env.PORT, async () => {

@@ -21,7 +21,8 @@ export default function Login() {
 
   return (
     <form onSubmit={handleSubmit}>
-      <h2>Upa Tracker Login</h2>
+      <h2>Upa Tracker</h2>
+<p className="subtitle">Sign in to your account</p>
       {error && <p style={{ color: 'red' }}>{error}</p>}
       <input
         type="email"

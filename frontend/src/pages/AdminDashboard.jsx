@@ -25,19 +25,26 @@ const methodLabels = {
   other: 'Other',
 };
 
-const cardStyle = {
-  border: '1px solid #666',
-  borderRadius: '8px',
-  padding: '12px 20px',
-  minWidth: '170px',
+const icons = {
+  'Occupancy rate': '🏠',
+  Rooms: '🛏️',
+  'Active tenants': '👥',
+  'Total collected': '💰',
+  'Collected this month': '📅',
+  'Total unpaid': '🧾',
+  'Overdue tenants': '⚠️',
+  'Due in 7 days': '⏰',
 };
 
 function Card({ title, value, note, color }) {
   return (
-    <div style={cardStyle}>
-      <div style={{ fontSize: '14px', opacity: 0.8 }}>{title}</div>
-      <div style={{ fontSize: '26px', fontWeight: 'bold', color }}>{value}</div>
-      {note && <div style={{ fontSize: '12px', opacity: 0.8 }}>{note}</div>}
+    <div className="stat-card">
+      <div className="stat-icon">{icons[title]}</div>
+      <div>
+        <div className="stat-title">{title}</div>
+        <div className="stat-value" style={{ color }}>{value}</div>
+        {note && <div className="stat-note">{note}</div>}
+      </div>
     </div>
   );
 }

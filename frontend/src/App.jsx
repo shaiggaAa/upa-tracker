@@ -3,6 +3,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import ActivityLogs from './pages/ActivityLogs';
 import Rooms from './pages/Rooms';
+import RoomPhotos from './pages/RoomPhotos';
 import Tenants from './pages/Tenants';
 import Bills from './pages/Bills';
 import Payments from './pages/Payments';
@@ -30,6 +31,7 @@ export default function App() {
         >
           <Route index element={<AdminDashboard />} />
           <Route path="rooms" element={<Rooms />} />
+          <Route path="rooms/:id/photos" element={<RoomPhotos />} />
           <Route path="tenants" element={<Tenants />} />
           <Route path="bills" element={<Bills />} />
           <Route path="bills/:id/payments" element={<Payments />} />

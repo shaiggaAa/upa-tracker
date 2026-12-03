@@ -21,6 +21,7 @@ export default function Rooms() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [view, setView] = useState('cards');
 
   const authHeader = () => ({
     headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
@@ -167,10 +168,58 @@ export default function Rooms() {
         <option value="maintenance">Maintenance</option>
       </select>
 
-      <table border="1" cellPadding="6">
+      <span className="view-toggle">
+  <button className={view === 'cards' ? 'active' : ''} onClick={() => setView('cards')}>
+    Cards
+  </button>
+  <button className={view === 'table' ? 'active' : ''} onClick={() => setView('table')}>
+    Table
+  </button>
+</span>
+
+{view === 'cards' && (
+  <div className="room-grid">
+    {filteredRooms.map((room) => (
+      <div className="room-card" key={room.id}>
+        {room.cover_photo ? (
+          <img src={'http://localhost:5000/uploads/' + room.cover_photo} alt="Room" />
+        ) : (
+          <div className="room-card-empty">No photo</div>
+        )}
+        <div className="room-card-body">
+          <div className="room-card-top">
+            <h3>Room {room.room_number}</h3>
+            <StatusBadge status={room.status} />
+          </div>
+          <div className="room-card-rate">
+            {Number(room.monthly_rate).toLocaleString('en-PH', {
+              style: 'currency',
+              currency: 'PHP',
+            })}
+            <span style={{ fontSize: '13px', fontWeight: 400 }}> / month</span>
+          </div>
+          <p className="room-card-meta">
+            {room.floor ? room.floor + ' floor' : 'Floor not set'} | Capacity {room.capacity} |{' '}
+            {room.has_own_bathroom ? 'Own bathroom' : 'Shared bathroom'}
+          </p>
+          {room.description && <p className="room-card-meta">{room.description}</p>}
+          <div className="room-card-actions">
+            <Link to={'/admin/rooms/' + room.id + '/photos'}>Photos</Link>
+            <button onClick={() => handleEdit(room)}>Edit</button>
+            <button className="btn-danger" onClick={() => handleDelete(room)}>Delete</button>
+          </div>
+        </div>
+      </div>
+    ))}
+    {filteredRooms.length === 0 && <p>No rooms found</p>}
+  </div>
+)}
+
+      <table border="1" cellPadding="6" style={{ display: view === 'table' ? 'table' : 'none' }}>
         <thead>
           <tr>
             <th>Room</th>
+            <th>Photo</th>
             <th>Floor</th>
             <th>Description</th>
             <th>Rate</th>
@@ -184,6 +233,17 @@ export default function Rooms() {
           {filteredRooms.map((room) => (
             <tr key={room.id}>
               <td>{room.room_number}</td>
+              <td>
+  {room.cover_photo ? (
+    <img
+      src={'http://localhost:5000/uploads/' + room.cover_photo}
+      alt="Room"
+      style={{ width: '64px', height: '48px', objectFit: 'cover', borderRadius: '4px' }}
+    />
+  ) : (
+    'No photo'
+  )}
+</td>
               <td>{room.floor}</td>
               <td>{room.description}</td>
               <td>
@@ -196,14 +256,17 @@ export default function Rooms() {
               <td>{room.has_own_bathroom ? 'Yes' : 'No'}</td>
               <td><StatusBadge status={room.status} /></td>
               <td>
-                <button onClick={() => handleEdit(room)}>Edit</button>{' '}
-                <button onClick={() => handleDelete(room)}>Delete</button>
-              </td>
+  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+    <Link to={'/admin/rooms/' + room.id + '/photos'}>Photos</Link>
+    <button onClick={() => handleEdit(room)}>Edit</button>
+    <button onClick={() => handleDelete(room)}>Delete</button>
+  </div>
+</td>
             </tr>
           ))}
           {filteredRooms.length === 0 && (
             <tr>
-              <td colSpan="8">No rooms found</td>
+              <td colSpan="9">No rooms found</td>
             </tr>
           )}
         </tbody>
